@@ -1,0 +1,21 @@
+services:
+  organizer:
+    build: .
+    container_name: organizer
+    restart: unless-stopped
+    ports:
+      - "8080:8000"          # links = Port auf der Synology, ggf. ändern
+    volumes:
+      - ./data:/app/data     # hier liegen Datenbank und Schlüssel
+    environment:
+      TZ: Europe/Berlin
+      APP_PASSWORD: "HIER-EIN-LANGES-PASSWORT-EINTRAGEN"
+      # Optional: Benutzername für die Anmeldung (leer = nur Passwort)
+      APP_USERNAME: ""
+      # Notfall: auf "1" setzen und neu starten schaltet die Zwei-Faktor-Anmeldung aus (danach wieder "0")
+      APP_RESET_2FA: "0"
+      # Optional: Sensoren in Home Assistant (Adresse + langlebiges Zugangstoken aus dem HA-Profil)
+      # HA_URL: "http://homeassistant.local:8123"
+      # HA_TOKEN: ""
+      # Auf "1" setzen, sobald du die App nur noch über https erreichst:
+      COOKIE_SECURE: "0"

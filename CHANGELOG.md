@@ -1,0 +1,35 @@
+# Changelog
+
+Neue Einträge kommen oben dazu. Versionsnummer wie in `organizer/config.yaml`:
+neue Funktionen erhöhen die mittlere Zahl (13.**12**.0), Fehlerbehebungen die letzte (13.12.**1**).
+
+## 13.12.1 – 2026-12-08
+### Behoben
+- Safari am Mac: Aufgaben ließen sich nicht ohne Uhrzeit speichern („Invalid Value“ am Zeitfeld).
+  Der Organizer prüft die Felder jetzt selbst; ein leeres oder halb ausgefülltes Zeitfeld bedeutet „ohne Uhrzeit“.
+### Neu
+- ✕ neben der Uhrzeit einer Aufgabe entfernt sie mit einem Klick.
+- Halb eingetipptes Datum (Aufgaben und Termine) und halbe Uhrzeit (Termine) werden gemeldet statt verworfen.
+
+## 13.12.0 – 2026-12-06
+### Neu
+- **Strecken aus RMVgo:** geteilte Verbindung an den Bot schicken oder in die Schnelleingabe einfügen → Termin im
+  Standardkalender, ab Losgehen bis Ankunft, mit Fußwegen, Linien, Haltestellen/Gleisen und Link zur Fahrplanauskunft.
+  Englische und deutsche App-Sprache.
+- **Erst ansehen, dann bearbeiten:** Ein Tipp auf Termin oder Aufgabe öffnet eine Ansicht (PC: kleines Fenster,
+  Handy: Blatt von unten) mit Bearbeiten, Teilen, Notiz dazu und Löschen. Aufgaben und Unteraufgaben lassen sich dort
+  abhaken. Am PC öffnet ein Doppelklick direkt das Bearbeiten, in der Ansicht auch die Taste E.
+
+## Bis 13.11.0
+Zusammenfassung der früheren Versionen (ohne einzelne Versionsnummern):
+- Wiederholung „nach Erledigung“ für Aufgaben; Kartenlinks zum Ort (Apple Karten bzw. Google Maps).
+- Sensoren für Home Assistant (nächster Termin, Termine heute, Aufgaben heute/überfällig/offen).
+- Termine aus ICS-Dateien importieren (auch per Bot, mit Kalenderauswahl) und einzelne Termine als ICS teilen.
+- Aufgaben im „Heute“-Dashboard auf andere Tage ziehen, auch per langem Tippen auf dem Handy.
+- Anmeldung mit Benutzername und Zwei-Faktor-Code (Authenticator-App) samt Wiederherstellungscodes.
+- Aufgaben nach Kalendern gruppiert, mit Farbstreifen; Aufgaben ausgeblendeter Kalender werden ausgeblendet.
+- Checklisten in Notizen: Formatierung beim Wechsel zwischen Text- und Markdown-Editor repariert, ein Backspace genügt.
+- Bahnreisen aus dem DB Navigator per Bot oder Schnelleingabe als Termin anlegen.
+- Notizen: Ordner in einklappbarer Seitenleiste, Export einzelner Notizen als Markdown oder PDF, Übersicht der
+  Anhänge mit einzelnem Löschen.
+- Bot versteht auch kurze englische Befehle (z. B. „add“, „todo“).

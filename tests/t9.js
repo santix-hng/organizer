@@ -1,0 +1,126 @@
+const { chromium, devices } = require('/opt/npm-tools/node_modules/playwright');
+const base = 'http://127.0.0.1:8766';
+let bad = 0; const ok = (c, m) => { console.log((c ? '  ok: ' : '  FEHLER: ') + m); if (!c) bad = 1; };
+const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' };
+async function openNote(page, title) { await page.waitForSelector('.side [data-page=notes]'); await page.click('.side [data-page=notes]'); await page.click('#nt-list >> text=' + title); await page.waitForSelector('#ne-view'); }
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+  await page.goto(base + '/login'); await page.fill('input[name=password]', 'test'); await page.click('button[type=submit]'); await page.waitForSelector('#td-title');
+  const body = () => page.evaluate(async () => { const ns = await (await fetch('/api/notes')).json(); return ns.sort((a, b) => b.id - a.id)[0].body; });
+  const selCell = sel => page.evaluate(q => { const c = document.querySelector(q); getSelection().selectAllChildren(c); }, sel);
+  const settle = () => page.waitForTimeout(1300);
+  const grid = () => page.evaluate(() => [...document.querySelectorAll('#ne-view table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.textContent.trim()))));
+  await page.keyboard.press('4'); await page.click('#nt-new'); await page.waitForSelector('#ne-view');
+  await page.fill('#ne-title', 'Tabellentest'); await page.click('#ne-view');
+  await page.keyboard.type('Vorher'); await page.keyboard.press('Enter');
+
+  console.log('Einfügen');
+  await page.click('#ne-fmt [data-cmd=table]'); await page.waitForSelector('#tbl-pick');
+  ok(await page.locator('#tbl-pick .tbl-c').count() === 64, 'Größenauswahl 8 × 8');
+  await page.hover('#tbl-pick .tbl-c[data-c="3"][data-r="3"]');
+  ok((await page.textContent('#tbl-lbl')).includes('3 × 3'), 'Beschriftung zeigt die Größe');
+  await page.screenshot({ path: 'shots/tab-1-auswahl.png' });
+  await page.click('#tbl-pick .tbl-c[data-c="3"][data-r="3"]');
+  ok(await page.locator('#ne-view table').count() === 1 && await page.locator('#ne-view table tr').count() === 3 && await page.locator('#ne-view table th').count() === 3, 'Tabelle 3 × 3 mit Kopfzeile');
+  ok(await page.evaluate(() => document.querySelector('#ne-view').lastElementChild.tagName === 'P'), 'Absatz hinter der Tabelle');
+  ok(await page.evaluate(() => !!getSelection().anchorNode && getSelection().anchorNode.parentElement.closest('th') !== null || getSelection().anchorNode.nodeName === 'TH'), 'Schreibmarke in der ersten Zelle');
+  ok(!(await page.locator('#ne-tbl').isHidden()), 'Tabellenmenü sichtbar');
+
+  console.log('Schreiben und Tab');
+  for (const t of ['Name', 'Menge', 'Preis', 'Milch', '2', '1,29']) { await page.keyboard.type(t); await page.keyboard.press('Tab'); }
+  await page.keyboard.type('Brot'); await page.keyboard.press('Tab'); await page.keyboard.type('1'); await page.keyboard.press('Tab'); await page.keyboard.type('2,50');
+  ok(JSON.stringify((await grid())[0]) === JSON.stringify([['Name', 'Menge', 'Preis'], ['Milch', '2', '1,29'], ['Brot', '1', '2,50']]), 'Inhalt steht in den richtigen Zellen');
+  await page.keyboard.press('Tab');
+  ok((await grid())[0].length === 4 && await page.evaluate(() => getSelection().anchorNode.parentElement.closest('td') === document.querySelector('#ne-view table').rows[3].cells[0] || getSelection().anchorNode === document.querySelector('#ne-view table').rows[3].cells[0]), 'Tab in der letzten Zelle fügt eine Zeile an');
+  await page.keyboard.type('Eier'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab');
+  ok(await page.evaluate(() => { const c = getSelection().anchorNode; const td = c.nodeType === 1 ? c : c.parentElement; return td.closest('td') === document.querySelector('#ne-view table').rows[2].cells[1]; }), 'Umschalt+Tab geht zurück (auch über Zeilen)');
+  await page.keyboard.press('Enter');
+  ok(await page.evaluate(() => { const c = getSelection().anchorNode; const td = c.nodeType === 1 ? c : c.parentElement; return td.closest('td') === document.querySelector('#ne-view table').rows[3].cells[1]; }), 'Enter geht eine Zeile nach unten');
+  ok(await page.locator('#ne-view table p, #ne-view table div').count() === 0, 'keine Absätze in Zellen');
+  await settle();
+  let md = await body();
+  ok(/\| Name \| Menge \| Preis \|\n\| -+ \| -+ \| -+ \|\n\| Milch \| 2 \| 1,29 \|\n\| Brot \| 1 \| 2,50 \|\n\| Eier \|/.test(md), 'Markdown: Pipe-Tabelle mit Kopfzeile');
+  ok(md.startsWith('Vorher'), 'Text davor bleibt erhalten');
+  ok(!/<table|<br/.test(md), 'kein HTML im Markdown');
+  await page.screenshot({ path: 'shots/tab-2-tabelle.png' });
+
+  console.log('Zeilen und Spalten');
+  const click = c => page.click(`#ne-tbl [data-cmd="t:${c}"]`);
+  await page.click('#ne-view table tr:nth-child(2) td:nth-child(2)');
+  await click('rowdown'); ok((await grid())[0].length === 5, 'Zeile unten');
+  await click('rowup'); ok((await grid())[0].length === 6, 'Zeile oben');
+  await page.keyboard.type('X'); ok((await grid())[0][3][1] === 'X', 'Schreibmarke bleibt sinnvoll in der Tabelle');
+  await click('colright'); ok((await grid())[0][0].length === 4, 'Spalte rechts');
+  await click('colleft'); ok((await grid())[0][0].length === 5, 'Spalte links');
+  await click('coldel'); await click('coldel'); ok((await grid())[0][0].length === 3, 'Spalte löschen');
+  await click('rowdel'); ok((await grid())[0].length === 5, 'Zeile löschen');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(150);
+  ok((await grid())[0].length === 6, 'Strg+Z macht das Löschen rückgängig');
+  await page.keyboard.press('Control+y'); await page.waitForTimeout(150);
+  await page.click('#ne-view table tr:nth-child(1) th:nth-child(1)');
+  await click('rowup'); ok((await grid())[0].length === 5 && await page.locator('#toast, .toast').count() >= 0, 'über der Kopfzeile: nichts eingefügt');
+  const head = (await grid())[0][0][0];
+  await click('rowdel'); ok((await grid())[0].length === 4 && (await grid())[0][0][0] !== head && await page.locator('#ne-view table thead th').count() === (await grid())[0][0].length, 'Kopfzeile löschen: nächste Zeile wird Kopfzeile');
+  await settle(); md = await body(); ok(/^\| .* \|\n\| -+/m.test(md) && !/<table/.test(md), 'Markdown bleibt eine Tabelle');
+
+  console.log('Neu laden und Quelltext');
+  await page.reload(); await openNote(page, 'Tabellentest'); await page.waitForSelector('#ne-view table');
+  ok(await page.locator('#ne-view table').count() === 1 && await page.evaluate(() => document.querySelector('#ne-view').lastElementChild.tagName === 'P'), 'Tabelle wird wieder angezeigt, mit Absatz dahinter');
+  await page.click('#ne-src'); ok((await page.inputValue('#ne-raw')).includes('| --'), 'Markdown-Quelltext zeigt die Tabelle');
+  await page.click('#ne-src'); await page.waitForSelector('#ne-view table');
+
+  console.log('Sonderzeichen und Blockkürzel');
+  await page.click('#ne-view table tr:nth-child(2) td:nth-child(1)');
+  await selCell('#ne-view table tr:nth-child(2) td:nth-child(1)'); await page.keyboard.type('a|b'); await settle();
+  ok((await body()).includes('a\\|b'), 'senkrechter Strich in Zelle wird maskiert');
+  await page.reload(); await openNote(page, 'Tabellentest'); await page.waitForSelector('#ne-view table');
+  ok((await grid())[0][2][0] === 'a|b', 'und kommt unverändert zurück');
+  await page.click('#ne-view table tr:nth-child(2) td:nth-child(2)'); await selCell('#ne-view table tr:nth-child(2) td:nth-child(2)'); await page.keyboard.type('- x');
+  ok(await page.locator('#ne-view table li').count() === 0, '„- “ in einer Zelle wird keine Liste');
+  await page.click('#ne-fmt [data-cmd=ul]'); ok(await page.locator('#ne-view table ul').count() === 0, 'Listenknopf in Zelle wirkt nicht');
+  await selCell('#ne-view table tr:nth-child(2) td:nth-child(2)'); await page.keyboard.type('**fett**'); await page.keyboard.type(' ');
+  await settle(); ok((await body()).includes('**fett**'), 'Fett in Zelle bleibt Markdown');
+
+  console.log('Einfügen aus Excel / Web');
+  const paste = (data) => page.evaluate(d => { const dt = new DataTransfer(); for (const [k, v] of Object.entries(d)) dt.setData(k, v); const v = document.querySelector('#ne-view'); v.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, data);
+  await page.click('#ne-view p:last-of-type'); await page.keyboard.press('Control+End');
+  const html = '<html><body><!--StartFragment--><table style="x"><tr><td style="a">Land</td><td>Stadt</td></tr><tr><td>DE</td><td>Berlin</td></tr><tr><td>FR</td><td colspan="1">Paris</td></tr></table><!--EndFragment--></body></html>';
+  await paste({ 'text/html': html, 'text/plain': 'Land\tStadt\nDE\tBerlin\nFR\tParis' });
+  let g = await grid(); ok(g.length === 2 && JSON.stringify(g[1]) === JSON.stringify([['Land', 'Stadt'], ['DE', 'Berlin'], ['FR', 'Paris']]), 'HTML-Tabelle (Excel) wird zur Tabelle');
+  ok(await page.locator('#ne-view table:nth-of-type(2) thead th').count() === 2, 'mit Kopfzeile');
+  await page.keyboard.press('Control+End');
+  await paste({ 'text/plain': 'A\tB\tC\n1\t2\t3' });
+  g = await grid(); ok(g.length === 3 && g[2][1][1] === '2', 'Text mit Tabulatoren wird zur Tabelle');
+  await paste({ 'text/html': '<p>Text</p><table><tr><td>1</td><td>2</td></tr></table>', 'text/plain': 'Text\n1\t2' });
+  ok((await grid()).length === 3, 'Tabelle mit Text drumherum bleibt Text');
+  await page.click('#ne-view table:nth-of-type(1) tr:nth-child(2) td:nth-child(3)');
+  await paste({ 'text/plain': 'eins\nzwei\tdrei' });
+  ok(await page.locator('#ne-view table:nth-of-type(1) tr:nth-child(2) td:nth-child(3)').innerText().then(t => t.includes('eins zwei drei')), 'Einfügen in Zelle: nur Text, einzeilig');
+  await settle(); md = await body(); ok((md.match(/^\| -/gm) || []).length === 3, 'drei Tabellen im Markdown');
+
+  console.log('Tabelle löschen');
+  await page.click('#ne-view table:nth-of-type(3) th:nth-child(1)'); await click('tabledel');
+  ok((await grid()).length === 2, 'Tabelle löschen');
+  await page.screenshot({ path: 'shots/tab-3-mehrere.png' });
+  ok(await page.evaluate(() => document.querySelector('#ne-tbl').hidden), 'Tabellenmenü verschwindet außerhalb von Tabellen');
+
+  console.log('Handy');
+  const m = await browser.newContext({ ...devices['iPhone 13 Mini'] }); const mp = await m.newPage();
+  await mp.goto(base + '/login'); await mp.fill('input[name=password]', 'test'); await mp.click('button[type=submit]'); await mp.waitForSelector('#td-title');
+  await mp.evaluate(async () => { await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ title: 'Breit', body: '| Spalte eins | Spalte zwei | Spalte drei | Spalte vier | Spalte fünf | Spalte sechs | Spalte sieben | Spalte acht |\n| - | - | - | - | - | - | - | - |\n| a | b | c | d | e | f | g | h |\n\nDanach' }) }); });
+  await mp.reload(); await mp.waitForSelector('#td-title'); await mp.tap('.tabbar [data-page=notes]'); await mp.tap('#nt-list >> text=Breit'); await mp.waitForSelector('#ne-view table');
+  const mm = await mp.evaluate(() => { const t = document.querySelector('#ne-view table'); return { sw: t.scrollWidth, cw: t.clientWidth, page: document.documentElement.scrollWidth, win: innerWidth }; });
+  ok(mm.sw > mm.cw && mm.page <= mm.win + 1, `breite Tabelle scrollt seitlich, Seite nicht (Tabelle ${mm.sw}/${mm.cw}, Seite ${mm.page}/${mm.win})`);
+  await mp.tap('#ne-view table td'); ok(!(await mp.locator('#ne-tbl').isHidden()), 'Tabellenmenü auf dem Handy');
+  await mp.tap('#ne-fmt [data-cmd=table]'); await mp.waitForSelector('#tbl-pick');
+  const pb = await mp.evaluate(() => { const r = document.querySelector('#tbl-pick').getBoundingClientRect(); return [r.left, r.right, innerWidth]; });
+  ok(pb[0] >= 0 && pb[1] <= pb[2], 'Größenauswahl liegt im Bild');
+  await mp.tap('#tbl-pick .tbl-c[data-c="2"][data-r="2"]'); await mp.waitForTimeout(300);
+  ok(await mp.locator('#ne-view table').count() === 2, 'Tabelle einfügen per Tipp');
+  await mp.screenshot({ path: 'shots/tab-4-handy.png' });
+  ok(errs.length === 0, 'keine Skriptfehler ' + errs.join(' | '));
+  await browser.close(); console.log(bad ? 'FEHLER' : 'ALLES OK');
+})();

@@ -1,0 +1,33 @@
+name: Organizer
+version: "13.12.1"
+slug: organizer
+description: Persönlicher Organizer mit Kalender, Notizen und Aufgaben
+url: https://github.com/santix-hng/organizer
+arch:
+  - amd64
+  - aarch64
+init: false
+map:
+  - share:rw
+startup: application
+homeassistant_api: true
+boot: auto
+ports:
+  8000/tcp: 8080
+ports_description:
+  8000/tcp: Web-Oberfläche
+webui: "http://[HOST]:[PORT:8000]"
+options:
+  username: ""
+  password: ""
+  cookie_secure: false
+  timezone: Europe/Berlin
+  reset_2fa: false
+  ha_sensors: true
+schema:
+  username: "str?"
+  password: password
+  cookie_secure: bool
+  timezone: str
+  reset_2fa: bool
+  ha_sensors: bool
