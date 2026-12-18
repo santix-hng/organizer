@@ -3,6 +3,15 @@
 Neue Einträge kommen oben dazu. Versionsnummer wie in `organizer/config.yaml`:
 neue Funktionen erhöhen die mittlere Zahl (13.**12**.0), Fehlerbehebungen die letzte (13.12.**1**).
 
+## 13.13.0 – 2026-12-18
+### Neu
+- **Ordner als Dropdown:** Die Ordner-Seitenleiste ist weg. Die Überschrift über der Notizliste ist jetzt ein Dropdown mit allen
+  Ordnern (mit Anzahl), unten „Neuer Ordner …“ und „Ordner verwalten …“ (umbenennen, Unterordner, exportieren, löschen).
+  Am Handy erscheint die Notizliste direkt, ohne eigene Ordner-Ebene.
+- **Formatleiste einklappbar:** Knopf „Aa“ links in der Leiste. Am Handy startet sie eingeklappt, am PC ausgeklappt.
+### Entfernt
+- Notizen auf einen Ordner ziehen (verschieben geht über das Ordnerfeld in der Notiz).
+
 ## 13.12.1 – 2026-12-08
 ### Behoben
 - Safari am Mac: Aufgaben ließen sich nicht ohne Uhrzeit speichern („Invalid Value“ am Zeitfeld).

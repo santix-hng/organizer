@@ -1,6 +1,6 @@
 // Service Worker: hält die Programmdateien für den Schnellstart und Offline-Betrieb bereit.
 // Daten (/api/…) legt dieser Service Worker nicht ab; das übernimmt der Offline-Speicher (js/offline.js).
-const CACHE = 'organizer-neu-24';
+const CACHE = 'organizer-neu-25';
 const SHELL = ['/', '/style.css', '/holidays.js', '/js/offline.js', '/js/util.js', '/js/icons.js', '/js/repeat.js', '/js/editor.js', '/js/table.js', '/js/calpick.js', '/js/data.js', '/js/today.js', '/js/calendar.js', '/js/tasks.js', '/js/notes.js', '/js/dialogs.js', '/js/main.js', '/vendor/marked.umd.js', '/vendor/purify.min.js', '/vendor/turndown.js', '/vendor/turndown-gfm.js'];
 
 self.addEventListener('install', e => {

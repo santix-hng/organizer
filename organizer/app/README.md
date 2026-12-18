@@ -32,6 +32,8 @@ Wenn du deine echten Daten sehen willst: den Ordner `data` aus der alten Version
     erhalten (auch „+ Termin“ im Kalender hat ihn). Bestehende Einträge behalten ihre Art.
 - **Notizen**: Ordner links, daneben die Liste, rechts die Notiz zum direkten Schreiben (Details unter „Notizen: Ordner“).
   - Die **Formatleiste** über dem Text hat Knöpfe für Überschriften, fett, kursiv, durchgestrichen, Code, Listen, Kästchenliste, Zitat, Link und Anhang.
+    Der Knopf **Aa** ganz links klappt sie ein und aus. Am Handy startet sie eingeklappt, am PC ausgeklappt; die Wahl gilt, solange dieselbe Notiz offen ist.
+    Steht die Schreibmarke in einer Tabelle, bleiben die Tabellenknöpfe auch bei eingeklappter Leiste sichtbar.
     Die Markdown-Kürzel (`# `, `- `, `[ ] `, `**fett**`) funktionieren weiterhin. In einer Kästchenliste legt Enter automatisch das nächste Kästchen an.
   - **Anhänge**: Büroklammer-Knopf, Bild oder Datei per Einfügen (Strg/Cmd+V) oder Hineinziehen. Bilder erscheinen im Text, andere Dateien als Link.
   - **Termin verknüpfen**: oben in der Notiz „Mit Termin verknüpfen“, danach springt ein Klick zum Termin. Umgekehrt legt „Notiz dazu“ im Termin eine Notiz an.
@@ -159,20 +161,20 @@ Bei Serien zeigt die Ansicht den angetippten Tag; ob nur dieser oder alle geänd
 Eine Uhrzeit bei Aufgaben entfernt das **✕** neben dem Zeitfeld. Ein halb eingetipptes Zeitfeld gilt beim Speichern als „ohne Uhrzeit“; ein halbes Datum wird gemeldet statt verworfen.
 
 ## Notizen: Ordner
-- Die **Ordnerspalte** links zeigt „Alle Notizen“, „Ohne Ordner“ und die Ordner mit der Anzahl ihrer Notizen. Ein Klick filtert die Liste.
+- Die Überschrift über der Notizliste ist ein **Dropdown** (z. B. „Notizen ▾“). Es zeigt „Alle Notizen“, „Ohne Ordner“ und die Ordner
+  mit der Anzahl ihrer Notizen. Eine Wahl filtert die Liste, die Überschrift zeigt den gewählten Ordner. Das gilt am PC und am Handy gleich.
 - **Unterordner** entstehen mit „/“ im Namen (`Uni/Elektrotechnik`). Sie stehen eingerückt und lassen sich mit dem Pfeil auf- und zuklappen.
   Ein Oberordner zeigt und zählt die Notizen seiner Unterordner mit.
-- **+** legt einen Ordner an, auch einen leeren. Das Menü **⋯** am Ordner bietet: Neue Notiz hier, Unterordner anlegen,
-  Umbenennen oder verschieben (mit „/“ in einen anderen Ordner), Exportieren (ZIP) und Löschen. Beim Löschen kommen die Notizen nach „Ohne Ordner“.
-- Notizen lassen sich am PC aus der Liste auf einen Ordner **ziehen**. Das Ordnerfeld in der Notiz geht weiterhin, mit Vorschlägen.
-- Der Knopf oben in der Ordnerspalte blendet sie aus, der Ordner-Knopf neben „Notizen“ wieder ein. Das gilt unabhängig von der Notizliste.
-- **Am Handy** sind die Ordner die erste Ebene: Ordner antippen, dann die Notiz. „‹ Ordner“ führt zurück. Ohne Ordner entfällt diese Ebene.
+- Unten im Dropdown: **Neuer Ordner …** (auch leer) und **Ordner verwalten …**. Im Fenster „Ordner verwalten“ bietet das Menü **⋯** am Ordner:
+  Neue Notiz hier, Unterordner anlegen, Umbenennen oder verschieben (mit „/“ in einen anderen Ordner), Exportieren (ZIP) und Löschen.
+  Beim Löschen kommen die Notizen nach „Ohne Ordner“.
+- Eine Notiz verschiebst du über das **Ordnerfeld** in der Notiz (mit Vorschlägen).
 
 ## Notizen exportieren
 Der Knopf mit dem Pfeil nach unten in der Leiste über der Notiz exportiert sie:
 - **Markdown:** eine .md-Datei mit Titel, Tags und Ordner im Kopf, wieder importierbar. Hat die Notiz Anhänge, kommt eine ZIP mit der .md und dem Ordner `Anhänge`.
 - **PDF:** öffnet den Druckdialog mit Titel und Inhalt (ohne Bedienelemente). Am PC „Als PDF speichern“, am iPhone Teilen → Drucken → Teilen als PDF.
-Ein ganzer Ordner geht über **⋯ → Exportieren (ZIP)**, samt Unterordnern (als Verzeichnisse) und Anhängen.
+Ein ganzer Ordner geht über **Ordner verwalten → ⋯ → Exportieren (ZIP)**, samt Unterordnern (als Verzeichnisse) und Anhängen.
 
 ## Anhänge aufräumen
 Einstellungen → Daten → „Anhänge“ listet alle Dateien mit Größe und Notiz, oben die Summe. Nicht mehr verwendete stehen zuerst.

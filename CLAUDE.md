@@ -11,8 +11,11 @@ keine Code-Details, keine Dateipfade im Fließtext.
 
 ## Umsetzen
 1. Änderung im Ordner `organizer/app/` machen.
-2. Neuen Browser-Test `tests/tNN.js` für die Änderung schreiben (Vorlage: ein bestehender Test), bei Server/Bot-Änderungen
-   einen Python-Test ergänzen. Screenshots nach `tests/shots/` und selbst ansehen.
+2. Die Tests liegen **nicht** im Repository (der Nutzer will sie dort nicht). Für die Arbeit holen:
+   `git checkout bb75847 -- tests && git reset -q tests && echo tests/ >> .git/info/exclude`.
+   Dieser Stand ist älter als die App: Tests, die an absichtlich geänderter Bedienung scheitern, anpassen.
+   Neuen Browser-Test `tests/tNN.js` für die Änderung schreiben (Vorlage: ein bestehender Test), bei Server/Bot-Änderungen
+   einen Python-Test ergänzen. Screenshots nach `tests/shots/` und selbst ansehen. Tests nie mit ausliefern.
 3. `tests/run_all.sh`: alles muss grün sein. Ältere Tests nur anpassen, wenn sich das Verhalten absichtlich geändert hat.
 4. Version erhöhen:
    - `organizer/config.yaml` → `version:` (neue Funktion: 13.x.0, Fehlerbehebung: 13.x.y)

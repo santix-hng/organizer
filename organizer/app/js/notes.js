@@ -8,10 +8,9 @@ function notePreview(n) {
 
 function mountNotes() {
   $('#page').innerHTML =
-    '<div class="notes"><aside class="nf" id="nt-folders" aria-label="Ordner"></aside>' +
-    '<div class="nl"><header class="ph"><button class="btn back" id="nt-back">‹ Ordner</button>' +
-    `<button class="btn icon-btn" id="nt-fold" title="Ordner ein- oder ausblenden" aria-label="Ordner ein- oder ausblenden">${ICON.folder}</button>` +
-    '<h1 id="nt-h">Notizen</h1><div class="spacer"></div><button class="btn primary" id="nt-new">+ Notiz</button></header>' +
+    '<div class="notes"><div class="nl"><header class="ph">' +
+    `<button type="button" class="nt-dd" id="nt-dd" aria-haspopup="menu" aria-expanded="false" title="Ordner wählen"><span id="nt-h">Notizen</span>${ICON.chev}</button>` +
+    '<div class="spacer"></div><button class="btn primary" id="nt-new">+ Notiz</button></header>' +
     '<div class="nl-tools"><input type="search" id="nt-q" placeholder="Suchen …" aria-label="Notizen durchsuchen"></div>' +
     '<div class="nl-list" id="nt-list"></div></div><div class="ne" id="nt-editor"></div></div>';
   $('#nt-q').value = state.noteQ;
@@ -21,18 +20,14 @@ function mountNotes() {
     const b = e.target.closest('[data-note]');
     if (b) selectNote(+b.dataset.note, true);
   });
-  $('#nt-back').addEventListener('click', () => { document.body.classList.remove('nl-open'); renderFolders(); });
-  $('#nt-fold').addEventListener('click', () => { store.set('notesFoldersHidden', foldersHidden() ? '0' : '1'); applyNotesList(); });
-  bindFolders();
-  bindNoteDrag();
+  $('#nt-dd').addEventListener('click', e => openFolderDD(e.currentTarget));
   editorFor = null;
 }
 
-/* ---------- Ordner (Spalte links; Unterordner mit „/“) ---------- */
+/* ---------- Ordner (Dropdown über der Notizliste; Unterordner mit „/“) ---------- */
 
 const cleanFolder = v => String(v || '').replace(/\\/g, '/').split('/').map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/').slice(0, 80).replace(/^[\/\s]+|[\/\s]+$/g, '');
 const inFolder = (f, p) => f === p || f.startsWith(p + '/');
-const foldersHidden = () => store.get('notesFoldersHidden', '0') === '1';
 const nfClosed = new Set((() => { try { const v = JSON.parse(store.get('nfClosed', '[]')); return Array.isArray(v) ? v : []; } catch (_) { return []; } })());
 const saveClosed = () => store.set('nfClosed', JSON.stringify([...nfClosed]));
 
@@ -56,33 +51,100 @@ function folderTree() {
 const hasFolders = () => state.notes.some(n => n.folder) || (state.noteFolders || []).length > 0;
 const folderLabel = f => f === '' ? 'Notizen' : f === '-' ? 'Ohne Ordner' : f.split('/').pop();
 
-function renderFolders() {
-  const box = $('#nt-folders');
-  if (!box) return;
-  const { roots, nodes } = folderTree();
-  if (state.noteFolder && state.noteFolder !== '-' && !nodes.has(state.noteFolder)) { state.noteFolder = ''; store.set('noteFolder', ''); }
-  if (state.noteFolder === '-' && !roots.length) state.noteFolder = '';
+// Baumzeilen der Ordner; manage = mit „⋯“-Menü (Fenster „Ordner verwalten“)
+function folderRows(manage) {
+  const { roots } = folderTree();
   const count = p => state.notes.filter(n => p === '' ? true : p === '-' ? !n.folder : inFolder(n.folder || '', p)).length;
   const row = (path, name, depth, kids, special) =>
-    `<div class="nf-row${state.noteFolder === path ? ' active' : ''}" data-path="${esc(path)}" style="--d:${depth}" role="treeitem"${kids ? ` aria-expanded="${!nfClosed.has(path)}"` : ''}>` +
+    `<div class="nf-row${state.noteFolder === path ? ' active' : ''}" data-path="${esc(path)}" style="--d:${depth}"${kids ? ` aria-expanded="${!nfClosed.has(path)}"` : ''}>` +
     (kids ? `<button type="button" class="nf-tw" data-tw aria-label="${nfClosed.has(path) ? 'Aufklappen' : 'Zuklappen'}">${ICON.chev}</button>` : '<span class="nf-tw"></span>') +
-    `<button type="button" class="nf-name" data-sel>${special || ICON.folder}<span>${esc(name)}</span></button><span class="nf-n">${count(path)}</span>` +
-    (path === '' || path === '-' ? '<span class="nf-more-sp"></span>' : `<button type="button" class="nf-more" data-more title="Ordner-Aktionen" aria-label="Aktionen für „${esc(name)}“">${ICON.more}</button>`) + '</div>';
-  let html = row('', 'Alle Notizen', 0, false, ICON.note);
-  if (roots.length) html += row('-', 'Ohne Ordner', 0, false, `<span class="nf-none">${ICON.folder}</span>`);
+    `<button type="button" class="nf-name" data-sel role="menuitem">${special || ICON.folder}<span>${esc(name)}</span></button><span class="nf-n">${count(path)}</span>` +
+    (!manage ? '' : path === '' || path === '-' ? '<span class="nf-more-sp"></span>' : `<button type="button" class="nf-more" data-more title="Ordner-Aktionen" aria-label="Aktionen für „${esc(name)}“">${ICON.more}</button>`) + '</div>';
+  let html = manage ? '' : row('', 'Alle Notizen', 0, false, ICON.note);
+  if (roots.length && !manage) html += row('-', 'Ohne Ordner', 0, false, `<span class="nf-none">${ICON.folder}</span>`);
   const walk = (list, d) => list.forEach(nd => {
     html += row(nd.path, nd.name, d, nd.children.length > 0);
     if (nd.children.length && !nfClosed.has(nd.path)) walk(nd.children, d + 1);
   });
   walk(roots, 0);
-  box.innerHTML = '<header class="nf-h"><b>Ordner</b><span class="spacer"></span>' +
-    `<button type="button" class="icon-btn" id="nf-add" title="Neuer Ordner" aria-label="Neuer Ordner">${ICON.plus}</button>` +
-    `<button type="button" class="icon-btn" id="nf-hide" title="Ordner ausblenden" aria-label="Ordner ausblenden">${ICON.sidebar}</button></header>` +
-    `<div class="nf-list" role="tree">${html}</div>` + (roots.length ? '' : '<p class="nf-hint">Mit „+“ legst du einen Ordner an. Unterordner entstehen mit „/“, z. B. „Uni/Mathe“.</p>');
+  return { html, any: roots.length > 0 };
+}
+
+function renderFolders() {
+  const { nodes } = folderTree();
+  if (state.noteFolder && state.noteFolder !== '-' && !nodes.has(state.noteFolder)) { state.noteFolder = ''; store.set('noteFolder', ''); }
+  if (state.noteFolder === '-' && !nodes.size) state.noteFolder = '';
   const h = $('#nt-h'); if (h) h.textContent = folderLabel(state.noteFolder);
   const fl = $('#folder-list'); if (fl) fl.innerHTML = [...nodes.keys()].sort((a, b) => a.localeCompare(b, 'de')).map(f => `<option value="${esc(f)}">`).join('');
   const open = noteById(state.selNote), fi = $('#ne-folder');
   if (open && fi && document.activeElement !== fi) fi.value = open.folder || '';
+  if ($('#pop-menu.nf-pop')) fillFolderDD();
+  if ($('#nf-dlg[open]')) fillFolderManage();
+}
+
+// Dropdown: Ordner wählen, unten „Neuer Ordner …“ und „Ordner verwalten …“
+function fillFolderDD() {
+  const m = $('#pop-menu.nf-pop');
+  if (!m) return;
+  m.innerHTML = `<div class="nf-list">${folderRows(false).html}</div><hr>` +
+    `<button type="button" role="menuitem" data-act="add">${ICON.plus}<span>Neuer Ordner …</span></button>` +
+    `<button type="button" role="menuitem" data-act="manage">${ICON.folder}<span>Ordner verwalten …</span></button>`;
+}
+function openFolderDD(btn) {
+  const had = $('#pop-menu.nf-pop');
+  closeMenu();
+  if (had) return;
+  const m = document.createElement('div');
+  m.id = 'pop-menu'; m.className = 'pop-menu nf-pop'; m.setAttribute('role', 'menu');
+  document.body.append(m);
+  fillFolderDD();
+  const r = btn.getBoundingClientRect();
+  m.style.top = (r.bottom + 4) + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.maxHeight = Math.max(200, innerHeight - r.bottom - 16) + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  m.addEventListener('click', e => {
+    const tw = e.target.closest('[data-tw]');
+    if (tw) { const p = tw.closest('.nf-row').dataset.path; if (nfClosed.has(p)) nfClosed.delete(p); else nfClosed.add(p); saveClosed(); return fillFolderDD(); }
+    const sel = e.target.closest('[data-sel]');
+    if (sel) { closeMenu(); return selectFolder(sel.closest('.nf-row').dataset.path); }
+    const act = e.target.closest('[data-act]');
+    if (act) { closeMenu(); return act.dataset.act === 'add' ? folderAction('add', '') : openFolderManage(); }
+  });
+  document.addEventListener('pointerdown', menuOutside, true);
+  document.addEventListener('keydown', menuKey, true);
+  const cur = m.querySelector('.nf-row.active [data-sel]') || m.querySelector('button'); if (cur) cur.focus();
+}
+
+// Fenster „Ordner verwalten“: umbenennen, verschieben, Unterordner, exportieren, löschen
+function fillFolderManage() {
+  const d = $('#nf-dlg'); if (!d) return;
+  const { html, any } = folderRows(true);
+  $('#nf-dlg-list').innerHTML = any ? html : '<p class="nf-hint">Noch keine Ordner. Unterordner entstehen mit „/“, z. B. „Uni/Mathe“.</p>';
+}
+function openFolderManage() {
+  let d = $('#nf-dlg');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'nf-dlg'; d.className = 'nf-dlg'; d.setAttribute('aria-label', 'Ordner verwalten');
+    d.innerHTML = '<div class="vw-head"><b>Ordner verwalten</b><span class="spacer"></span>' +
+      `<button type="button" class="icon-btn" data-x aria-label="Schließen">${ICON.close || '✕'}</button></div>` +
+      '<div class="nf-list" id="nf-dlg-list"></div>' +
+      `<div class="nf-dlg-foot"><button type="button" class="btn" data-add>${ICON.plus} Neuer Ordner …</button></div>`;
+    document.body.append(d);
+    d.addEventListener('click', e => {
+      if (e.target === d || e.target.closest('[data-x]')) return d.close();
+      if (e.target.closest('[data-add]')) return folderAction('add', '');
+      const row = e.target.closest('.nf-row'); if (!row) return;
+      const path = row.dataset.path;
+      if (e.target.closest('[data-tw]')) { if (nfClosed.has(path)) nfClosed.delete(path); else nfClosed.add(path); saveClosed(); return fillFolderManage(); }
+      const more = e.target.closest('[data-more]');
+      if (more) return openMenu(more, FOLDER_MENU, act => { if (act === 'new') d.close(); folderAction(act, path); });
+      if (e.target.closest('[data-sel]')) { d.close(); selectFolder(path); }
+    });
+  }
+  fillFolderManage();
+  d.showModal();
 }
 
 // Eine Notiz von woanders (Suche, Heute, Aufgabe) öffnen: der Ordnerfilter darf sie nicht verstecken
@@ -103,63 +165,11 @@ function selectFolder(path) {
   renderNotes();
 }
 
-function bindFolders() {
-  const box = $('#nt-folders');
-  box.addEventListener('click', e => {
-    if (e.target.closest('#nf-add')) return folderAction('add', '');
-    if (e.target.closest('#nf-hide')) { store.set('notesFoldersHidden', '1'); return applyNotesList(); }
-    const row = e.target.closest('.nf-row');
-    if (!row) return;
-    const path = row.dataset.path;
-    if (e.target.closest('[data-tw]')) {
-      if (nfClosed.has(path)) nfClosed.delete(path); else nfClosed.add(path);
-      saveClosed(); return renderFolders();
-    }
-    if (e.target.closest('[data-more]')) return openMenu(e.target.closest('[data-more]'), FOLDER_MENU, act => folderAction(act, path));
-    selectFolder(path);
-  });
-  // Notizen aus der Liste auf einen Ordner ziehen
-  box.addEventListener('dragover', e => {
-    const row = e.target.closest('.nf-row');
-    if (!row || row.dataset.path === '' || ![...e.dataTransfer.types].includes('text/x-note')) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    $$('.nf-row.drop').forEach(r => r !== row && r.classList.remove('drop'));
-    row.classList.add('drop');
-  });
-  box.addEventListener('dragleave', e => { const row = e.target.closest('.nf-row'); if (row && !row.contains(e.relatedTarget)) row.classList.remove('drop'); });
-  box.addEventListener('drop', e => {
-    const row = e.target.closest('.nf-row');
-    $$('.nf-row.drop').forEach(r => r.classList.remove('drop'));
-    if (!row || row.dataset.path === '') return;
-    const n = noteById(+e.dataTransfer.getData('text/x-note'));
-    if (!n) return;
-    e.preventDefault();
-    const to = row.dataset.path === '-' ? '' : row.dataset.path;
-    if ((n.folder || '') === to) return;
-    n.folder = to;
-    if (pendingNote === n) pendingNote = null;
-    saveNoteNow(n).then(() => toast(to ? `Nach „${to.split('/').pop()}“ verschoben` : 'Ordner entfernt'));
-    renderNotes();
-  });
-}
-
-function bindNoteDrag() {
-  const list = $('#nt-list');
-  list.addEventListener('dragstart', e => {
-    const b = e.target.closest('[data-note]');
-    if (!b) return;
-    e.dataTransfer.setData('text/x-note', b.dataset.note);
-    e.dataTransfer.effectAllowed = 'move';
-    document.body.classList.add('note-dragging');
-  });
-  list.addEventListener('dragend', () => { document.body.classList.remove('note-dragging'); $$('.nf-row.drop').forEach(r => r.classList.remove('drop')); });
-}
-
 const FOLDER_MENU = [['new', 'Neue Notiz hier'], ['sub', 'Unterordner anlegen'], ['ren', 'Umbenennen oder verschieben'], ['exp', 'Exportieren (ZIP)'], ['del', 'Ordner löschen', true]];
 
 // Kleines Menü an einem Knopf; schließt bei Klick daneben oder Esc
-function closeMenu() { const m = $('#pop-menu'); if (m) { m.remove(); document.removeEventListener('pointerdown', menuOutside, true); document.removeEventListener('keydown', menuKey, true); } }
-const menuOutside = e => { const m = $('#pop-menu'); if (m && !m.contains(e.target) && !e.target.closest('[data-more], #ne-exp')) closeMenu(); };
+function closeMenu() { const m = $('#pop-menu'); const dd = $('#nt-dd'); if (dd) dd.setAttribute('aria-expanded', 'false'); if (m) { m.remove(); document.removeEventListener('pointerdown', menuOutside, true); document.removeEventListener('keydown', menuKey, true); } }
+const menuOutside = e => { const m = $('#pop-menu'); if (m && !m.contains(e.target) && !e.target.closest('[data-more], #ne-exp, #nt-dd')) closeMenu(); };
 const menuKey = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeMenu(); } };
 function openMenu(btn, items, pick) {
   const had = $('#pop-menu'), same = had && had.dataset.for === btn.dataset.menuId;
@@ -255,11 +265,9 @@ function visibleNotes() {
 
 function renderNoteList() {
   renderFolders();
-  if (!hasFolders()) document.body.classList.add('nl-open');            // ohne Ordner gibt es am Handy keine Ordner-Ebene
-  $('.notes') && $('.notes').classList.toggle('no-folders', !hasFolders());
-  const list = visibleNotes(), drag = matchMedia('(pointer: fine)').matches;
+  const list = visibleNotes();
   $('#nt-list').innerHTML = list.length ? list.map(n =>
-    `<button class="nl-item${n.id === state.selNote ? ' active' : ''}" data-note="${n.id}"${drag ? ' draggable="true"' : ''}><b>${n.pinned ? '<span class="pin">●</span>' : ''}${esc(n.title || 'Ohne Titel')}</b>` +
+    `<button class="nl-item${n.id === state.selNote ? ' active' : ''}" data-note="${n.id}"><b>${n.pinned ? '<span class="pin">●</span>' : ''}${esc(n.title || 'Ohne Titel')}</b>` +
     `<span>${esc(notePreview(n))}</span><small>${esc(fmtDay((n.updated_at || '').slice(0, 10)))}${n.folder ? ' · ' + esc(n.folder) : ''}${(n.tags || []).map(t => ' #' + esc(t)).join('')}</small></button>`).join('')
     : `<p class="empty">${!state.notes.length ? 'Noch keine Notizen.' : state.noteQ.trim() ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.'}</p>`;
   return list;
@@ -274,9 +282,6 @@ function applyNotesList() {
   if (!box) return;
   const hide = notesListHidden() && !!noteById(state.selNote);
   box.classList.toggle('nl-hidden', hide);
-  box.classList.toggle('nf-hidden', foldersHidden());
-  const f = $('#nt-fold');
-  if (f) { f.setAttribute('aria-pressed', String(!foldersHidden())); f.title = foldersHidden() ? 'Ordner einblenden' : 'Ordner ausblenden'; }
   const b = $('#ne-side');
   if (b) { b.setAttribute('aria-pressed', String(hide)); b.title = hide ? 'Notizliste einblenden' : 'Notizliste ausblenden'; }
 }
@@ -322,7 +327,10 @@ const FMT = [
   ['table', ICON.table, 'Tabelle einfügen'], ['link', ICON.link, 'Link einfügen'], ['attach', ICON.clip, 'Datei oder Bild anhängen'],
 ];
 const TBL_BTNS = [['rowup', 'Zeile oben'], ['rowdown', 'Zeile unten'], ['rowdel', 'Zeile löschen'], ['colleft', 'Spalte links'], ['colright', 'Spalte rechts'], ['coldel', 'Spalte löschen'], ['tabledel', 'Tabelle löschen']];
-const fmtHTML = () => '<div class="fmt" id="ne-fmt" role="toolbar" aria-label="Formatierung">' +
+// Einklappen: am Handy startet die Leiste zu, am PC offen; die Wahl gilt, solange dieselbe Notiz offen ist
+let fmtState = { id: null, open: true };
+const fmtHTML = open => `<div class="fmt${open ? '' : ' closed'}" id="ne-fmt" role="toolbar" aria-label="Formatierung">` +
+  `<button type="button" class="fmt-b fmt-tg" id="ne-fmt-tg" aria-expanded="${open}" title="Formatleiste ${open ? 'einklappen' : 'ausklappen'}" aria-label="Formatleiste ${open ? 'einklappen' : 'ausklappen'}"><span>Aa</span>${ICON.chev}</button>` +
   FMT.map(f => f[0] === '|' ? '<i class="fmt-sep"></i>' : `<button type="button" class="fmt-b" data-cmd="${f[0]}" title="${esc(f[2])}" aria-label="${esc(f[2])}">${f[1]}</button>`).join('') +
   '<div class="fmt-tbl" id="ne-tbl" hidden><span>Tabelle:</span>' + TBL_BTNS.map(b => `<button type="button" class="fmt-t${b[0] === 'tabledel' ? ' danger' : ''}" data-cmd="t:${b[0]}">${b[1]}</button>`).join('') + '</div></div>';
 
@@ -667,6 +675,7 @@ function buildEditor() {
     box.innerHTML = '<div class="ne-empty"><p>Wähle links eine Notiz aus oder lege eine neue an.</p></div>';
     return;
   }
+  if (fmtState.id !== n.id) fmtState = { id: n.id, open: !mobile() };
   box.innerHTML =
     '<div class="ne-bar"><button class="btn back" id="ne-back">‹ Notizen</button>' +
     `<button class="btn icon-btn" id="ne-side" title="Notizliste aus- oder einblenden" aria-label="Notizliste aus- oder einblenden" aria-pressed="${notesListHidden()}">${ICON.sidebar}</button>` +
@@ -676,7 +685,7 @@ function buildEditor() {
     '<div class="ne-scroll"><textarea id="ne-title" rows="1" placeholder="Titel" maxlength="200" aria-label="Titel"></textarea>' +
     '<div class="ne-meta"><input id="ne-folder" list="folder-list" placeholder="Ordner" maxlength="80" aria-label="Ordner">' +
     '<input id="ne-tags" placeholder="Tags, mit Komma getrennt" maxlength="200" aria-label="Tags"><span id="ne-link"></span></div>' +
-    fmtHTML() +
+    fmtHTML(fmtState.open) +
     '<div class="md n-view" id="ne-view" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notiz" spellcheck="false" data-ph="Schreib los … (Markdown-Kürzel wie „# “, „- “, „[ ] “ funktionieren auch)"></div>' +
     '<textarea id="ne-raw" spellcheck="false" hidden aria-label="Markdown-Quelltext"></textarea>' +
     '<input type="file" id="ne-file" multiple hidden></div>';
@@ -689,7 +698,17 @@ function buildEditor() {
   pinBtn();
   renderEvLink(n);
   $('#ne-fmt').addEventListener('mousedown', e => e.preventDefault());          // die Auswahl im Text bleibt erhalten
-  $('#ne-fmt').addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) fmtRun(b.dataset.cmd, n, view); });
+  $('#ne-fmt').addEventListener('click', e => {
+    const tg = e.target.closest('#ne-fmt-tg');
+    if (tg) {
+      fmtState.open = !fmtState.open;
+      $('#ne-fmt').classList.toggle('closed', !fmtState.open);
+      tg.setAttribute('aria-expanded', String(fmtState.open));
+      tg.title = tg.ariaLabel = 'Formatleiste ' + (fmtState.open ? 'einklappen' : 'ausklappen');
+      return;
+    }
+    const b = e.target.closest('[data-cmd]'); if (b) fmtRun(b.dataset.cmd, n, view);
+  });
   $('#ne-file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) uploadFiles(files, n); });
   $('#ne-back').addEventListener('click', () => { flushNote(); document.body.classList.remove('note-open'); document.body.classList.add('nl-open'); });
   $('#ne-side').addEventListener('click', () => {
