@@ -21,8 +21,13 @@ keine Code-Details, keine Dateipfade im Fließtext.
    - `organizer/config.yaml` → `version:` (neue Funktion: 13.x.0, Fehlerbehebung: 13.x.y)
    - `organizer/app/sw.js` → Cache-Name `organizer-neu-NN` um eins erhöhen (sonst lädt die Web-App die alte Oberfläche)
 5. `CHANGELOG.md` oben ergänzen (Version, Datum, Neu/Behoben). Bedienungsanleitung `organizer/app/README.md` ergänzen; bei neuen Tastenkürzeln auch `KEY_HELP` in `js/main.js`.
-6. Commit mit verständlicher deutscher Nachricht, push nach `main`. Home Assistant bietet das Update dann selbst an.
-   Zusätzlich `scripts/build.sh` laufen lassen und die Zips aus `dist/` mitschicken, falls der Nutzer sie braucht.
+6. Claude hat keinen Schreibzugriff auf das Repository, der Nutzer lädt selbst hoch. Deshalb ausliefern:
+   - eine ZIP `organizer-update-<version>.zip` **nur mit den geänderten oder neuen Dateien**, in der Ordnerstruktur des Repositorys,
+   - im Text eine kurze Liste dieser Dateien; gelöschte Dateien ausdrücklich nennen (die löscht der Nutzer von Hand),
+   - **immer der Hinweis:** Im Finder ersetzt ein Ordner, der auf einen gleichnamigen gezogen wird, diesen komplett
+     (so gingen in 13.13.0 35 Dateien verloren). Beim Ziehen die **Wahltaste (⌥) gedrückt halten** und „Zusammenführen“ wählen,
+     oder die Dateien im Browser auf GitHub hochladen. Danach auf GitHub prüfen, dass `organizer/Dockerfile` und `organizer/app/app.py` noch da sind.
+   Home Assistant bietet das Update an, sobald die neue `organizer/config.yaml` hochgeladen ist.
 7. Kurze Zusammenfassung auf Deutsch: was neu ist, was nicht getestet werden konnte (z. B. echtes iPhone, Safari, Telegram).
 
 ## Technik in Kürze
