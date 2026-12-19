@@ -234,6 +234,11 @@ Ist ein Kalender links abgehakt, sind auch seine Aufgaben ausgeblendet (inklusiv
 Enter macht einen neuen Punkt mit Kästchen, Enter auf einem leeren Punkt beendet die Liste. Backspace direkt hinter dem Kästchen
 entfernt einen leeren Punkt bzw. hängt den Text an den vorigen Punkt an; beim ersten Punkt wird daraus eine normale Zeile.
 
+**Abhaken und Unterpunkte:** Ein Tipp auf ein Kästchen hakt nur ab, die Schreibmarke bleibt, wo sie war; am Handy öffnet sich dabei keine Tastatur.
+Ein Tipp auf den Text des Punkts öffnet die Eingabe. In allen Listen (Stichpunkte, nummeriert, Kästchen) rückt **Tab** einen Punkt als Unterpunkt ein,
+**Umschalt+Tab** wieder aus. Steht die Schreibmarke in einer Liste, zeigt die Formatleiste die Knöpfe **← Ausrücken** und **Einrücken →**,
+am Handy auch bei eingeklappter Leiste.
+
 ## Notizen: Liste einklappen und Links
 Am PC blendet der Knopf links in der Leiste über der Notiz die Notizliste aus und ein; der Zustand bleibt gespeichert.
 Adressen mit `https://` oder `www.` werden beim Tippen (nach Leerzeichen oder Enter) und beim Einfügen zu Links. Ein einfacher Klick setzt die

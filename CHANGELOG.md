@@ -3,6 +3,15 @@
 Neue Einträge kommen oben dazu. Versionsnummer wie in `organizer/config.yaml`:
 neue Funktionen erhöhen die mittlere Zahl (13.**12**.0), Fehlerbehebungen die letzte (13.12.**1**).
 
+## 13.14.0 – 2026-12-19
+### Neu
+- **Unterpunkte:** In Stichpunkt-, nummerierten und Checklisten rückt Tab einen Punkt ein, Umschalt+Tab wieder aus.
+  In der Formatleiste erscheinen dazu „← Ausrücken“ und „Einrücken →“, solange die Schreibmarke in einer Liste steht
+  (am Handy auch bei eingeklappter Leiste). Unterpunkte bleiben beim Wechsel zum Markdown-Editor erhalten.
+### Geändert
+- **Abhaken ohne Tastatur:** Ein Tipp auf ein Kästchen in einer Notiz hakt nur ab. Am Handy öffnet sich keine Tastatur mehr,
+  die Schreibmarke springt nicht.
+
 ## 13.13.0 – 2026-12-18
 ### Neu
 - **Ordner als Dropdown:** Die Ordner-Seitenleiste ist weg. Die Überschrift über der Notizliste ist jetzt ein Dropdown mit allen

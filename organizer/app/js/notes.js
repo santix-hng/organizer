@@ -332,6 +332,9 @@ let fmtState = { id: null, open: true };
 const fmtHTML = open => `<div class="fmt${open ? '' : ' closed'}" id="ne-fmt" role="toolbar" aria-label="Formatierung">` +
   `<button type="button" class="fmt-b fmt-tg" id="ne-fmt-tg" aria-expanded="${open}" title="Formatleiste ${open ? 'einklappen' : 'ausklappen'}" aria-label="Formatleiste ${open ? 'einklappen' : 'ausklappen'}"><span>Aa</span>${ICON.chev}</button>` +
   FMT.map(f => f[0] === '|' ? '<i class="fmt-sep"></i>' : `<button type="button" class="fmt-b" data-cmd="${f[0]}" title="${esc(f[2])}" aria-label="${esc(f[2])}">${f[1]}</button>`).join('') +
+  '<div class="fmt-lst" id="ne-lst" hidden><span>Liste:</span>' +
+  '<button type="button" class="fmt-t" data-cmd="l:out" title="Ausrücken (Umschalt+Tab)" aria-label="Ausrücken">← Ausrücken</button>' +
+  '<button type="button" class="fmt-t" data-cmd="l:in" title="Als Unterpunkt einrücken (Tab)" aria-label="Einrücken">Einrücken →</button></div>' +
   '<div class="fmt-tbl" id="ne-tbl" hidden><span>Tabelle:</span>' + TBL_BTNS.map(b => `<button type="button" class="fmt-t${b[0] === 'tabledel' ? ' danger' : ''}" data-cmd="t:${b[0]}">${b[1]}</button>`).join('') + '</div></div>';
 
 let noteRange = null;       // zuletzt bekannte Auswahl im Editor (bleibt erhalten, wenn ein Fenster oder Dateidialog den Fokus nimmt)
@@ -348,6 +351,7 @@ function updateFmtState(view) {
   };
   $$('#ne-fmt [data-cmd]').forEach(b => b.classList.toggle('on', !!on[b.dataset.cmd]));
   const tb = $('#ne-tbl'); if (tb) tb.hidden = !el.closest('td, th');
+  const lb = $('#ne-lst'); if (lb) lb.hidden = !li || !view.contains(li) || !!el.closest('td, th');
 }
 function saveRange() {
   const v = $('#ne-view'), sel = getSelection();
@@ -503,8 +507,40 @@ function syncNote(n, view) {
   touchNote(n);
 }
 
+// Unterpunkte: Listenpunkt unter den vorigen Punkt hängen bzw. eine Ebene herausholen (alle Listenarten)
+function listIndent(view, out) {
+  const sel = getSelection();
+  if (!sel.rangeCount || !view.contains(sel.anchorNode)) return false;
+  const li = elOf(sel.anchorNode).closest('li');
+  if (!li || !view.contains(li)) return false;
+  // Stelle als Knoten + Abstand merken (eine Range würde beim Verschieben des Punkts mitrutschen)
+  const at = [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset], list = li.parentElement;
+  if (!out) {
+    const prev = li.previousElementSibling;
+    if (!prev) return true;                                   // erster Punkt: es gibt nichts, worunter er rutschen könnte
+    let sub = prev.lastElementChild;
+    if (!sub || sub.tagName !== list.tagName) { sub = document.createElement(list.tagName); prev.appendChild(sub); }
+    sub.appendChild(li);
+  } else {
+    const parentLi = list.parentElement && list.parentElement.closest('li');
+    if (!parentLi || !view.contains(parentLi)) return true;   // schon ganz außen
+    const rest = [];
+    for (let q = li.nextElementSibling; q; q = q.nextElementSibling) rest.push(q);
+    if (rest.length) {                                        // folgende Punkte werden Unterpunkte des herausgeholten
+      let sub = [...li.children].reverse().find(c => c.tagName === list.tagName);
+      if (!sub) { sub = document.createElement(list.tagName); li.appendChild(sub); }
+      rest.forEach(q => sub.appendChild(q));
+    }
+    parentLi.after(li);
+    if (!list.children.length) list.remove();
+  }
+  sel.setBaseAndExtent(at[0], at[1], at[2], at[3]);
+  return true;
+}
+
 function fmtRun(cmd, n, view) {
   if (cmd.startsWith('t:')) return tableCmd(cmd.slice(2), n, view);
+  if (cmd.startsWith('l:')) { restoreRange(view); if (listIndent(view, cmd === 'l:out')) { syncNote(n, view); saveRange(); } return; }
   if (cmd === 'table') { const b = $('#ne-fmt [data-cmd="table"]'); if (document.getElementById('tbl-pick')) closeTablePicker(); else openTablePicker(b, view, n); return; }
   restoreRange(view);
   if (['h1', 'h2', 'quote', 'ul', 'ol', 'todo'].includes(cmd) && cellEl(getSelection().anchorNode)) { toast('Das geht in einer Tabellenzelle nicht.'); return; }
@@ -731,6 +767,12 @@ function buildEditor() {
     touchNote(n);
   });
   view.addEventListener('keydown', e => tableKey(e, n, view));
+  // Tab / Umschalt+Tab: in Listen ein- und ausrücken; sonst bleibt der Fokus im Text
+  view.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (listIndent(view, e.shiftKey)) { syncNote(n, view); saveRange(); }
+  });
   // Enter in einer Kästchenliste: der neue Punkt bekommt wieder ein Kästchen, Enter auf einem leeren Punkt beendet die Liste
   view.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -748,6 +790,15 @@ function buildEditor() {
   });
   view.addEventListener('keydown', e => { if (e.key === 'Backspace' && !e.isComposing && checkBackspace(view)) { e.preventDefault(); syncNote(n, view); } });
   view.addEventListener('change', e => { if (e.target.matches('input[type="checkbox"]')) { n.body = viewToMd(view); touchNote(n); } });
+  // Kästchen antippen hakt nur ab: keine Tastatur am Handy, die Schreibmarke bleibt, wo sie war
+  const isBox = t => t && t.matches && t.matches('li input[type="checkbox"]') && view.contains(t);
+  view.addEventListener('touchstart', e => {
+    if (!isBox(e.target) || e.touches.length > 1) return;
+    e.preventDefault();                                       // verhindert Fokus (Tastatur) und den nachfolgenden Klick
+    e.target.checked = !e.target.checked;
+    e.target.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { passive: false });
+  view.addEventListener('mousedown', e => { if (isBox(e.target)) e.preventDefault(); });   // Maus: Klick hakt ab, Schreibmarke bleibt
   // Links: ⌘/Strg + Klick öffnet; auf Touch-Geräten ohne Tastatur erscheint beim Tippen „Öffnen“
   let lastPointer = 'mouse';
   view.addEventListener('pointerdown', e => { lastPointer = e.pointerType; });

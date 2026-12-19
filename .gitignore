@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+dist/
+tests/
+organizer/app/*.db*
+organizer/app/secret.key
+organizer/app/backups/
+organizer/app/uploads/
+organizer/app/telegram.lock
+data/

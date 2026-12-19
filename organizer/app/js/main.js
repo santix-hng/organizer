@@ -85,7 +85,7 @@ const KEY_HELP = [
   ['Termine und Aufgaben', [['Klick', 'Ansicht öffnen'], ['Doppelklick', 'Direkt bearbeiten'], ['e', 'In der Ansicht: bearbeiten']]],
   ['Kalender', [['← / →', 'Zurück / weiter blättern'], ['Umschalt + Mausrad', 'Zurück / weiter blättern'], ['h', 'Heute'], ['w / m / j', 'Woche, Monat, Jahr'], ['t', 'Neuer Termin']]],
   ['Aufgaben', [['l / w', 'Liste, Woche'], ['← / →', 'Woche zurück / weiter (Wochenansicht)'], ['h', 'Aktuelle Woche']]],
-  ['In Notizen', [['Strg/⌘ + B, I', 'Fett, kursiv'], ['Strg/⌘ + Klick', 'Link öffnen'], ['Tab / Umschalt + Tab', 'In Tabellen: nächste / vorige Zelle'], ['Enter', 'In Tabellen: Zelle darunter'], ['„- “, „1. “, „[] “, „# “', 'Liste, Nummerierung, Kästchen, Überschrift']]],
+  ['In Notizen', [['Strg/⌘ + B, I', 'Fett, kursiv'], ['Strg/⌘ + Klick', 'Link öffnen'], ['Tab / Umschalt + Tab', 'In Listen: einrücken / ausrücken; in Tabellen: nächste / vorige Zelle'], ['Enter', 'In Tabellen: Zelle darunter'], ['„- “, „1. “, „[] “, „# “', 'Liste, Nummerierung, Kästchen, Überschrift']]],
 ];
 function openKeys() {
   $('#keys-body').innerHTML = KEY_HELP.map(([h, rows]) => `<section><h4>${esc(h)}</h4><dl>` +

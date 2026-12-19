@@ -948,9 +948,17 @@ dialog.vw-dlg h2.vw-title.done { color: var(--muted); }
 .fmt-tg svg { width: 13px; height: 13px; transition: transform .15s; transform: rotate(180deg); }
 .fmt.closed .fmt-tg svg { transform: none; }
 .fmt.closed { display: inline-flex; width: auto; }
-.fmt.closed > :not(.fmt-tg):not(.fmt-tbl) { display: none !important; }
-.fmt.closed:has(> .fmt-tbl:not([hidden])) { width: auto; display: flex; }
+.fmt.closed > :not(.fmt-tg):not(.fmt-tbl):not(.fmt-lst) { display: none !important; }
+.fmt.closed:has(> .fmt-tbl:not([hidden]), > .fmt-lst:not([hidden])) { width: auto; display: flex; }
 .fmt-tg[aria-expanded="true"] { margin-right: 2px; }
 .nt-dd { -webkit-tap-highlight-color: transparent; }
 .fmt.closed { width: fit-content; max-width: 100%; }
 dialog.nf-dlg .vw-head b { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 650; }
+
+/* ---------- Unterpunkte: Ein-/Ausrücken (13.14) ---------- */
+.fmt-lst { flex: 1 1 100%; display: flex; align-items: center; gap: 4px; margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fmt-lst[hidden] { display: none; }
+.fmt-lst > span { font-size: 12px; color: var(--muted); margin-right: 4px; }
+.fmt.closed > .fmt-lst { margin-top: 0; padding-top: 0; border-top: 0; flex: 1 1 auto; }
+.fmt.closed:has(> .fmt-lst:not([hidden])) > .fmt-tg { margin-right: 6px; }
+@media (max-width: 760px) { .fmt-lst .fmt-t { flex: 1 1 0; padding: 8px 6px; } .fmt-lst > span { display: none; } }
