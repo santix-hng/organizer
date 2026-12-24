@@ -231,6 +231,9 @@ def api_restore():
                     dbn = next((n for n in names if n.endswith(".db")), None)
                     if not dbn:
                         return jsonify(error="In der ZIP-Datei ist keine Datenbank."), 400
+                    # Größe nach dem Entpacken begrenzen (Python entpackt nie mehr als die angegebene Größe)
+                    if sum(i.file_size for i in z.infolist()) > MAX_IMPORT * 8:
+                        return jsonify(error="Die ZIP-Datei ist entpackt zu groß."), 413
                     with open(path, "wb") as out:
                         out.write(z.read(dbn))
                     files = [(n.split("/")[-1], z.read(n)) for n in names
@@ -501,6 +504,9 @@ def _import_one(con, filename, raw, zipdata, folder_hint=""):
             name = A.clean_filename(os.path.basename(path).split("-", 1)[-1] if re.match(r"^\d+-", os.path.basename(path)) else os.path.basename(path))
             ext = os.path.splitext(name)[1].lower()
             if ext not in A.FILE_TYPES or len(data) > A.MAX_UPLOAD:
+                return m.group(0)
+            magics = A.IMAGE_MAGIC.get(ext)                       # Bild muss wirklich ein Bild sein (wie beim Hochladen)
+            if magics and not any(data.startswith(x) for x in magics):
                 return m.group(0)
             os.makedirs(A.UPLOAD_DIR, exist_ok=True)
             stored = secrets.token_hex(16) + ext

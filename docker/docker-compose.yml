@@ -17,5 +17,5 @@ services:
       # Optional: Sensoren in Home Assistant (Adresse + langlebiges Zugangstoken aus dem HA-Profil)
       # HA_URL: "http://homeassistant.local:8123"
       # HA_TOKEN: ""
-      # Auf "1" setzen, sobald du die App nur noch über https erreichst:
+      # Über https (Reverse Proxy) ist das Cookie automatisch geschützt. "1" erzwingt es auch für http (dann geht http nicht mehr):
       COOKIE_SECURE: "0"

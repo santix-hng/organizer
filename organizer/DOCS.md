@@ -19,7 +19,12 @@ Danach `reset_2fa` wieder ausschalten und neu starten.
 `sensor.organizer_aufgaben_heute`, `sensor.organizer_aufgaben_ueberfaellig`, `sensor.organizer_aufgaben_offen`.
 Sie lassen sich in Dashboards, Automationen und als Widget der HA-App auf dem iPhone verwenden.
 
-`cookie_secure` nur einschalten, wenn du den Organizer ausschließlich über https erreichst (z. B. über einen Reverse Proxy).
+`cookie_secure` ist normalerweise nicht nötig: Kommst du über https (z. B. deine Domain über Cloudflare oder einen Reverse Proxy),
+sendet der Organizer das Sitzungs-Cookie dort automatisch nur verschlüsselt. Einschalten erzwingt das auch für http – dann klappt
+die Anmeldung über `http://<IP>:8080` nicht mehr.
+
+**Sicherheit:** Nach 10 falschen Anmeldungen in 10 Minuten wird nur der Absender gesperrt (hinter Cloudflare zählt seine echte
+Adresse), nicht du. Daten übernimmst du aus einem anderen Organizer über Einstellungen → Daten → Wiederherstellen.
 
 ## Telegram (Erinnerungen)
 Einrichtung in der Oberfläche unter Einstellungen → Telegram. Das Add-on braucht dafür nur eine

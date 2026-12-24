@@ -25,31 +25,7 @@ os.environ["COOKIE_SECURE"] = "1" if opts.get("cookie_secure") else "0"
 os.environ["TZ"] = opts.get("timezone") or "Europe/Berlin"
 os.environ.setdefault("DB_PATH", "/data/organizer.db")   # /data bleibt bei Updates erhalten und ist im HA-Backup
 
-# Daten-Import: liegt im Share-Ordner „organizer-import“ eine organizer.db, wird sie einmalig übernommen
-import glob
-import shutil
-import time
-
-IMPORT = os.environ.get("IMPORT_DIR", "/share/organizer-import")
-DATA = os.path.dirname(os.environ["DB_PATH"])
-if os.path.isfile(os.path.join(IMPORT, "organizer.db")):
-    os.makedirs(DATA, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    old = os.path.join(DATA, "organizer.db")
-    if os.path.exists(old):
-        shutil.copy2(old, old + ".vor-import-" + stamp)
-    for f in glob.glob(os.path.join(DATA, "organizer.db-*")):
-        if "vor-import" not in f:
-            os.remove(f)
-    for name in ("organizer.db", "organizer.db-wal", "organizer.db-shm"):
-        src = os.path.join(IMPORT, name)
-        if os.path.isfile(src):
-            shutil.copy2(src, os.path.join(DATA, name))
-    up = os.path.join(IMPORT, "uploads")
-    if os.path.isdir(up):
-        shutil.copytree(up, os.path.join(DATA, "uploads"), dirs_exist_ok=True)
-    os.rename(IMPORT, IMPORT + "-erledigt-" + stamp)
-    print("Daten aus", IMPORT, "übernommen.", flush=True)
+# Daten übernehmen: im Organizer unter Einstellungen → Daten → Wiederherstellen (ZIP aus „Alles herunterladen“).
 
 port = os.environ.get("PORT", "8000")
 os.execvp("gunicorn", ["gunicorn", "-b", f"0.0.0.0:{port}", "-w", "1", "--threads", "4", "app:app"])

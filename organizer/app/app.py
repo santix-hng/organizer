@@ -1,4 +1,6 @@
 import base64
+import ipaddress
+import threading
 import calendar
 import hashlib
 import hmac
@@ -13,11 +15,12 @@ import sys
 import time as _time
 from calendar import monthrange
 from collections import deque
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
+from flask.sessions import SecureCookieSessionInterface
 from flask import (
     Flask, Response, abort, g, jsonify, make_response, redirect, render_template_string, request,
-    send_from_directory, session,
+    send_from_directory, session, has_request_context,
 )
 
 try:
@@ -70,11 +73,73 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 
+# ---------- Sicherheits-Kopfzeilen ----------
+
+def _from_proxy():
+    """Anfrage kommt von einem Proxy im eigenen Netz (Cloudflare-Tunnel, Reverse Proxy) oder vom Rechner selbst."""
+    try:
+        a = ipaddress.ip_address(request.remote_addr or "")
+        return a.is_private or a.is_loopback
+    except ValueError:
+        return False
+
+
+def _is_https():
+    if request.is_secure:
+        return True
+    if not _from_proxy():
+        return False
+    return (request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower() == "https"
+            or '"scheme":"https"' in request.headers.get("CF-Visitor", "").replace(" ", ""))
+
+
+def _csp_nonce():
+    if "csp_nonce" not in g:
+        g.csp_nonce = secrets.token_urlsafe(16)
+    return g.csp_nonce
+
+
+@app.context_processor
+def _inject_nonce():
+    return {"csp_nonce": _csp_nonce()}
+
+
+@app.after_request
+def security_headers(resp):
+    h = resp.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "same-origin")          # Adressen (z. B. Kalender-Token) nie an fremde Seiten
+    script = "'self'" + (f" 'nonce-{g.csp_nonce}'" if "csp_nonce" in g else "")
+    h.setdefault("Content-Security-Policy",
+                 "default-src 'self'; "
+                 f"script-src {script}; "
+                 "style-src 'self' 'unsafe-inline'; "
+                 "img-src 'self' data: blob: https:; "
+                 "font-src 'self' data:; "
+                 "connect-src 'self'; "
+                 "frame-src 'self' blob:; "
+                 "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+    return resp
+
+
+class _SessionInterface(SecureCookieSessionInterface):
+    """Über https (deine Domain) wird das Sitzungs-Cookie nur verschlüsselt gesendet; lokal über http klappt es weiter."""
+    def get_cookie_secure(self, app):
+        return bool(app.config["SESSION_COOKIE_SECURE"]) or (has_request_context() and _is_https())
+
+
+app.session_interface = _SessionInterface()
+
+
 # ---------- Anmeldung ----------
 
-FAILS = deque()  # Zeitpunkte fehlgeschlagener Anmeldungen
-MAX_FAILS = 10
+FAILS = {}       # Absender → Zeitpunkte fehlgeschlagener Anmeldungen
+ALL_FAILS = deque()  # alle Fehlversuche (Bremse gegen viele wechselnde Absender)
+MAX_FAILS = 10       # pro Absender in WINDOW
+MAX_ALL_FAILS = 100  # insgesamt in WINDOW
 WINDOW = 600  # Sekunden
+_AUTH_LOCK = threading.Lock()
 
 LOGIN_HTML = """<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
@@ -100,7 +165,7 @@ LOGIN_HTML = """<!doctype html>
     input{background:#23272e;border-color:#2f343c;color:#e8eaee}
   }
 </style>
-<script>try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.style.colorScheme='dark';}}catch(e){}</script>
+<script nonce="{{ csp_nonce }}">try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.style.colorScheme='dark';}}catch(e){}</script>
 </head>
 <body>
 <form method="post" id="lf" data-step="{{ step }}">
@@ -117,7 +182,7 @@ LOGIN_HTML = """<!doctype html>
   {% endif %}
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
 </form>
-<script>
+<script nonce="{{ csp_nonce }}">
 // Anmelden ohne neuen Verlaufseintrag: sonst führt die Zurück-Wischgeste (iPhone) wieder zur Login-Seite.
 (function(){
   var f=document.getElementById('lf');
@@ -166,15 +231,41 @@ def guard():
 PRE_AUTH_SECS = 300   # so lange gilt Schritt 1 (Passwort), bis der Code kommen muss
 
 
+def _client_ip():
+    """Absender der Anfrage. Hinter einem Proxy im eigenen Netz (Cloudflare-Tunnel, Reverse Proxy) zählt die
+    Adresse, die der Proxy weiterreicht; direkt aus dem Internet kommende Anfragen können sie nicht fälschen."""
+    remote = request.remote_addr or ""
+    if _from_proxy():
+        fwd = request.headers.get("CF-Connecting-IP") or (request.headers.get("X-Forwarded-For") or "").split(",")[0]
+        fwd = fwd.strip()
+        try:
+            return str(ipaddress.ip_address(fwd))
+        except ValueError:
+            pass
+    return remote
+
+
+def _prune(q, cutoff):
+    while q and q[0] < cutoff:
+        q.popleft()
+
+
 def _too_many():
+    """Gesperrt wird nur der Absender mit zu vielen Fehlversuchen – Fremde können dich so nicht aussperren."""
     cutoff = _time.time() - WINDOW
-    while FAILS and FAILS[0] < cutoff:
-        FAILS.popleft()
-    return len(FAILS) >= MAX_FAILS
+    with _AUTH_LOCK:
+        for ip in [k for k, q in FAILS.items() if (_prune(q, cutoff) or not q)]:
+            del FAILS[ip]
+        _prune(ALL_FAILS, cutoff)
+        mine = FAILS.get(_client_ip())
+        return (mine is not None and len(mine) >= MAX_FAILS) or len(ALL_FAILS) >= MAX_ALL_FAILS
 
 
 def _fail():
-    FAILS.append(_time.time())
+    now = _time.time()
+    with _AUTH_LOCK:
+        FAILS.setdefault(_client_ip(), deque()).append(now)
+        ALL_FAILS.append(now)
     _time.sleep(1)
 
 
@@ -310,7 +401,12 @@ def recovery_left(con):
 
 
 def check_second_factor(con, code, allow_recovery=True):
-    """App-Code oder (einmal verwendbarer) Notfall-Code. → True/False"""
+    """App-Code oder (einmal verwendbarer) Notfall-Code. → True/False (gleichzeitige Anfragen nacheinander)"""
+    with _AUTH_LOCK:
+        return _check_second_factor(con, code, allow_recovery)
+
+
+def _check_second_factor(con, code, allow_recovery):
     secret = get_setting(con, "totp_secret")
     if not secret:
         return False
@@ -318,6 +414,7 @@ def check_second_factor(con, code, allow_recovery=True):
     st = totp_match(secret, code, last)
     if st is not None:
         set_setting(con, "totp_last", str(st))
+        con.commit()                 # sofort festschreiben, solange die Sperre gilt
         return True
     if not allow_recovery:
         return False
@@ -333,6 +430,7 @@ def check_second_factor(con, code, allow_recovery=True):
         return False
     left.remove(h)
     set_setting(con, "totp_recovery", json.dumps(left))
+    con.commit()
     return True
 
 
@@ -2247,7 +2345,7 @@ def event_share_ics(event_id):
         base_uid = r["uid"] or f"{r['id']}@organizer"
         local, at, dom = base_uid.partition("@")
         uid = f"{local}-{occ.strftime('%Y%m%d')}{at}{dom}"
-    stamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     tzl = vtimezone(APP_TZ_NAME) if row["time"] else []
     L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Organizer//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"] + tzl
     L += build_vevent(row, stamp, tzid=APP_TZ_NAME if tzl else None, uid=uid, alarms=False)
@@ -2303,7 +2401,7 @@ def ical_feed(token):
     good = ical_token(con)
     if not hmac.compare_digest(token.encode(), good.encode()):
         abort(404)
-    stamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Organizer//DE", "CALSCALE:GREGORIAN",
          "X-WR-CALNAME:Organizer"]
     for r in con.execute(
@@ -2589,4 +2687,4 @@ import ha_sensors  # noqa: E402
 ha_sensors.init(sys.modules[__name__], telegram_bot, threads=os.environ.get("TG_THREADS", "1") != "0")
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000, debug=True)
+    app.run(host="0.0.0.0", port=8000, debug=os.environ.get("FLASK_DEBUG") == "1")

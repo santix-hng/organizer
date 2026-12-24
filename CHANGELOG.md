@@ -3,6 +3,19 @@
 Neue Einträge kommen oben dazu. Versionsnummer wie in `organizer/config.yaml`:
 neue Funktionen erhöhen die mittlere Zahl (13.**12**.0), Fehlerbehebungen die letzte (13.12.**1**).
 
+## 13.15.0 – 2026-12-24
+### Sicherheit
+- **Login-Sperre pro Absender:** Fremde können dich mit falschen Anmeldungen nicht mehr aussperren. Gesperrt wird nur, wer 10-mal falsch
+  liegt (hinter Cloudflare zählt seine echte Adresse); eine Gesamtbremse greift erst bei über 100 Fehlversuchen in 10 Minuten.
+- **Schutz-Kopfzeilen:** Content-Security-Policy (nur eigene Skripte), kein Einbetten in fremde Seiten, keine Adressen an fremde Seiten.
+- **Sitzungs-Cookie** über https automatisch mit „Secure“; im Heimnetz über http geht die Anmeldung weiter.
+- **Notfall-Codes** werden unter einer Sperre verbraucht (nur einmal gültig, auch bei gleichzeitigen Anfragen).
+- **Importe:** Bilder aus Notizen-ZIPs werden wie beim Hochladen geprüft; Sicherungs-ZIPs haben eine Grenze nach dem Entpacken.
+- Debug-Modus beim Direktstart nur noch mit `FLASK_DEBUG=1`; veraltete Zeitfunktion ersetzt.
+### Entfernt
+- **Datenimport über den Share-Ordner** (`/share/organizer-import`) und damit der Schreibzugriff des Add-ons auf den Share-Bereich.
+  Daten übernimmst du über Einstellungen → Daten → Wiederherstellen.
+
 ## 13.14.0 – 2026-12-19
 ### Neu
 - **Unterpunkte:** In Stichpunkt-, nummerierten und Checklisten rückt Tab einen Punkt ein, Umschalt+Tab wieder aus.

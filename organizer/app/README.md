@@ -345,3 +345,13 @@ Der Server fragt Telegram selbst ab (ausgehende Verbindung); es muss nichts aus 
 **Gut zu wissen:** Telegram sieht die Texte der Nachrichten (Titel von Terminen und Aufgaben). Der Token liegt in der Datenbank und
 damit auch in Sicherungen; wer ihn hat, kann den Bot steuern. Wird der Token in @BotFather neu erzeugt (`/revoke`), trägst du ihn neu ein.
 Verpasste Erinnerungen (Server war aus) werden bis 10 Minuten nach Terminbeginn nachgeholt, fällige Aufgaben bis 1 Stunde danach.
+
+## Sicherheit
+- **Anmeldung:** Nach 10 falschen Versuchen in 10 Minuten wird nur der Absender gesperrt, nicht der Zugang für alle. Hinter Cloudflare
+  oder einem Reverse Proxy im eigenen Netz zählt die echte Adresse, die der Proxy mitliefert; von außen lässt sie sich nicht fälschen.
+  Bei sehr vielen Fehlversuchen von wechselnden Adressen (über 100 in 10 Minuten) bremst eine Gesamtsperre.
+- **Cookie:** Über https wird das Sitzungs-Cookie automatisch nur verschlüsselt gesendet; im Heimnetz über http klappt die Anmeldung weiter.
+- **Browser-Schutz:** Die Seiten dürfen nicht in fremde Seiten eingebettet werden, laden nur eigene Skripte (Content-Security-Policy)
+  und geben ihre Adresse (z. B. die Kalender-Abo-Adresse mit Schlüssel) nicht an fremde Seiten weiter.
+- **Notfall-Codes** der Zwei-Faktor-Anmeldung gelten genau einmal, auch bei gleichzeitigen Anfragen.
+- **Importe:** Bilder aus importierten Notizen-ZIPs müssen echte Bilder sein; Sicherungs-ZIPs werden auch nach dem Entpacken auf ihre Größe geprüft.
