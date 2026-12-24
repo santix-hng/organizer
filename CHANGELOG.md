@@ -3,6 +3,11 @@
 Neue Einträge kommen oben dazu. Versionsnummer wie in `organizer/config.yaml`:
 neue Funktionen erhöhen die mittlere Zahl (13.**12**.0), Fehlerbehebungen die letzte (13.12.**1**).
 
+## 13.15.1 – 2026-12-24
+### Behoben
+- Start schlug fehl („Worker failed to boot“), sobald eine gelöschte Notiz mit Anhang länger als 30 Tage im Papierkorb lag.
+  Der Fehler steckte im Aufräumen des Papierkorbs beim Start und bestand schon vor 13.15.0.
+
 ## 13.15.0 – 2026-12-24
 ### Sicherheit
 - **Login-Sperre pro Absender:** Fremde können dich mit falschen Anmeldungen nicht mehr aussperren. Gesperrt wird nur, wer 10-mal falsch

@@ -2673,7 +2673,9 @@ if RESET_2FA:                                                # Notfall-Option de
         print("Zwei-Faktor-Anmeldung wurde über „reset_2fa“ ausgeschaltet. Bitte die Option wieder ausschalten.", flush=True)
     _c.close()
 _c = sqlite3.connect(DB_PATH)
+_c.row_factory = sqlite3.Row                                # Papierkorb aufräumen braucht Zeilen mit Namen
 purge_trash(_c)
+_c.commit()
 _c.close()
 
 import backup  # noqa: E402  (nach allen Routen laden)
